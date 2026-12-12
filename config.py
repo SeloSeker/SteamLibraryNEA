@@ -1,4 +1,4 @@
-"""Settings shared across the whole app, kept in one place."""
+#Settings shared across the whole app, kept in one place
 
 DB_FILE = "steam_login_file.db"
 
