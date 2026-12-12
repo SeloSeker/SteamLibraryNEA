@@ -1,6 +1,6 @@
 """Everything that reads or writes the SQLite database.
 
-No other file runs SQL: the rest of the app calls these functions.
+No other file runs SQL, the rest of the app calls these functions.
 """
 
 import sqlite3
