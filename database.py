@@ -54,7 +54,7 @@ def create_database():
         )""")
 
 
-# ---------- Users ----------
+#Users
 
 def get_user_credentials(steam_id):
     """Return (salt, hashed_api_key) for a user, or None if they're new."""
@@ -75,7 +75,7 @@ def save_user_credentials(steam_id, salt, hashed_api_key):
         )
 
 
-# ---------- Activity feed ----------
+#Activity feed
 
 def add_activity(steam_id, activity):
     """Record an activity, keeping only the newest MAX_ACTIVITIES per user."""
@@ -106,7 +106,7 @@ def get_recent_activities(steam_id, limit=MAX_ACTIVITIES):
         ).fetchall()
 
 
-# ---------- Custom (non-Steam) games ----------
+#Custom (non-Steam) games
 
 def get_custom_games(steam_id):
     """Return the user's custom games, shaped like the game data Steam sends."""
@@ -151,7 +151,7 @@ def add_custom_playtime(steam_id, game_name, minutes, last_played):
         )
 
 
-# ---------- Custom achievements ----------
+#Custom achievements
 
 def add_custom_achievement(steam_id, game_name, name, description):
     with get_connection() as conn:
