@@ -1,5 +1,3 @@
-"""Start the Steam Library app: python main.py"""
-
 import tkinter as tk
 
 import database
@@ -8,8 +6,7 @@ from ui.login_frame import LoginFrame
 
 
 class SteamLibraryApp(tk.Tk):
-    """The main window. It holds two screens stacked on top of each other
-    and raises whichever one should be visible."""
+    # both screens sit on top of each other, tkraise picks which one shows
 
     def __init__(self):
         super().__init__()

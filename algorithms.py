@@ -1,14 +1,5 @@
-"""Searching and sorting algorithms, written from scratch."""
-
-
 def binary_search(sorted_items, search_term, key=lambda item: item):
-    """Find items whose key contains search_term.
-
-    sorted_items must already be sorted by key (case-insensitive).
-    Binary search finds one match, then the neighbours on each side are
-    checked, because matching items sit next to each other in a sorted list.
-    This works best when the search term is the start of the name.
-    """
+    # list needs to be sorted by key (lowercase) first otherwise this wont work
     term = search_term.lower()
 
     def matches(index):
@@ -18,6 +9,8 @@ def binary_search(sorted_items, search_term, key=lambda item: item):
     while low <= high:
         mid = (low + high) // 2
         if matches(mid):
+            # all the matches are next to eachother bc its sorted
+            # so just expand left and right from mid
             start = mid
             while start > 0 and matches(start - 1):
                 start -= 1
@@ -33,10 +26,6 @@ def binary_search(sorted_items, search_term, key=lambda item: item):
 
 
 def merge_sort(items, key=lambda item: item, reverse=False):
-    """Return a new sorted list. Runs in O(n log n) time.
-
-    Split the list in half, sort each half, then merge the two sorted halves.
-    """
     if len(items) <= 1:
         return list(items)
     mid = len(items) // 2
@@ -46,12 +35,11 @@ def merge_sort(items, key=lambda item: item, reverse=False):
 
 
 def _merge(left, right, key, reverse):
-    """Combine two sorted lists into one sorted list."""
     merged = []
     i = j = 0
     while i < len(left) and j < len(right):
         left_key, right_key = key(left[i]), key(right[j])
-        # On ties take from the left first, so equal items keep their order
+        # take left one if equal so order stays the same (stable)
         take_left = left_key >= right_key if reverse else left_key <= right_key
         if take_left:
             merged.append(left[i])

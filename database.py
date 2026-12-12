@@ -1,7 +1,4 @@
-"""Everything that reads or writes the SQLite database.
-
-No other file runs SQL, the rest of the app calls these functions.
-"""
+# all the sql is in here, nothing else touches the db directly
 
 import sqlite3
 from contextlib import contextmanager
@@ -12,7 +9,7 @@ from config import DB_FILE, MAX_ACTIVITIES
 
 @contextmanager
 def get_connection():
-    """Open the database, commit if everything worked, and always close it."""
+    # commits if nothing went wrong, always closes
     conn = sqlite3.connect(DB_FILE)
     try:
         yield conn
@@ -22,7 +19,6 @@ def get_connection():
 
 
 def create_database():
-    """Create the tables if they don't exist yet."""
     with get_connection() as conn:
         conn.execute("""CREATE TABLE IF NOT EXISTS user (
             steam_id TEXT PRIMARY KEY,
@@ -54,10 +50,10 @@ def create_database():
         )""")
 
 
-#Users
+# --- users ---
 
 def get_user_credentials(steam_id):
-    """Return (salt, hashed_api_key) for a user, or None if they're new."""
+    # returns (salt, hash) or None if its a new user
     with get_connection() as conn:
         return conn.execute(
             "SELECT salt, hashed_api_key FROM user WHERE steam_id = ?", (steam_id,)
@@ -65,7 +61,7 @@ def get_user_credentials(steam_id):
 
 
 def save_user_credentials(steam_id, salt, hashed_api_key):
-    """Add a new user, or update the stored key of an existing one."""
+    # insert, or update the key if the user already exists
     with get_connection() as conn:
         conn.execute(
             """INSERT INTO user (steam_id, salt, hashed_api_key) VALUES (?, ?, ?)
@@ -75,16 +71,16 @@ def save_user_credentials(steam_id, salt, hashed_api_key):
         )
 
 
-#Activity feed
+# --- activity feed ---
 
 def add_activity(steam_id, activity):
-    """Record an activity, keeping only the newest MAX_ACTIVITIES per user."""
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO activities (steam_id, activity, timestamp) VALUES (?, ?, ?)",
             (steam_id, activity, timestamp),
         )
+        # only keep the newest 20, delete the rest
         conn.execute(
             """DELETE FROM activities
                WHERE steam_id = ? AND id NOT IN (
@@ -96,7 +92,7 @@ def add_activity(steam_id, activity):
 
 
 def get_recent_activities(steam_id, limit=MAX_ACTIVITIES):
-    """Return a list of (activity, timestamp), newest first."""
+    # newest first
     with get_connection() as conn:
         return conn.execute(
             """SELECT activity, timestamp FROM activities
@@ -106,15 +102,15 @@ def get_recent_activities(steam_id, limit=MAX_ACTIVITIES):
         ).fetchall()
 
 
-#Custom (non-Steam) games
+# --- custom games ---
 
 def get_custom_games(steam_id):
-    """Return the user's custom games, shaped like the game data Steam sends."""
     with get_connection() as conn:
         rows = conn.execute(
             "SELECT game_name, playtime_in_minutes, last_played FROM games WHERE steam_id = ?",
             (steam_id,),
         ).fetchall()
+    # same keys as steams games so the library can treat them the same
     return [
         {"name": name, "playtime_forever": playtime or 0, "rtime_last_played": last_played}
         for name, playtime, last_played in rows
@@ -130,7 +126,7 @@ def add_custom_game(steam_id, game_name):
 
 
 def remove_custom_game(steam_id, game_name):
-    """Delete a custom game and its achievements."""
+    # also delete its achievments
     with get_connection() as conn:
         conn.execute(
             "DELETE FROM games WHERE steam_id = ? AND game_name = ?", (steam_id, game_name)
@@ -141,7 +137,6 @@ def remove_custom_game(steam_id, game_name):
 
 
 def add_custom_playtime(steam_id, game_name, minutes, last_played):
-    """Add stopwatch time to a custom game. last_played is a 'dd/mm/yyyy' string."""
     with get_connection() as conn:
         conn.execute(
             """UPDATE games
@@ -151,7 +146,7 @@ def add_custom_playtime(steam_id, game_name, minutes, last_played):
         )
 
 
-#Custom achievements
+# --- custom achievements ---
 
 def add_custom_achievement(steam_id, game_name, name, description):
     with get_connection() as conn:
@@ -164,7 +159,6 @@ def add_custom_achievement(steam_id, game_name, name, description):
 
 
 def get_custom_achievements(steam_id, game_name):
-    """Return a list of (name, description) for one custom game."""
     with get_connection() as conn:
         return conn.execute(
             """SELECT achievement_name, achievement_description FROM achievements

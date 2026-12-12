@@ -1,20 +1,15 @@
-"""Talks to the Steam Web API.
-
-The Steam Web API is a REST API: each piece of data lives at its own URL
-(an "endpoint"). We send an HTTP GET request to that URL with our API key
-and some parameters, and Steam replies with JSON, which `requests` turns
-into Python dictionaries and lists.
-"""
+# everything that talks to the steam web api
+# each endpoint is just a url, send a GET with the key + params and get json back
 
 import requests
 
 from config import REQUEST_TIMEOUT, STEAM_API_URL
 
-MAX_IDS_PER_REQUEST = 100  # Steam's limit for GetPlayerSummaries
+MAX_IDS_PER_REQUEST = 100  # steam only lets you do 100 ids at once
 
 
 class SteamAPIError(Exception):
-    """Raised when Steam can't be reached or rejects a request."""
+    pass
 
 
 class SteamAPI:
@@ -22,7 +17,6 @@ class SteamAPI:
         self.api_key = api_key
 
     def _get(self, endpoint, **params):
-        """Send a GET request to one Steam endpoint and return the JSON reply."""
         params["key"] = self.api_key
         try:
             response = requests.get(
@@ -31,6 +25,7 @@ class SteamAPI:
         except requests.RequestException as error:
             raise SteamAPIError(f"Could not reach Steam: {error}") from error
 
+        # 401/403 = bad key
         if response.status_code in (401, 403):
             raise SteamAPIError("Steam rejected the request (check the API key).")
         if not response.ok:
@@ -40,17 +35,17 @@ class SteamAPI:
         except ValueError as error:
             raise SteamAPIError("Steam sent back data that isn't valid JSON.") from error
 
-    # ---------- Account ----------
+    # --- account ---
 
     def validate_key(self, steam_id):
-        """Raise SteamAPIError if the API key doesn't work."""
+        # just try a request, _get raises if the key is wrong
         self._get("IPlayerService/GetOwnedGames/v1/", steamid=steam_id)
 
-    # ---------- Players ----------
+    # --- players ---
 
     def get_player_summaries(self, steam_ids):
-        """Return profile info (name, online status, current game) for each Steam ID."""
         players = []
+        # split into batches of 100
         for start in range(0, len(steam_ids), MAX_IDS_PER_REQUEST):
             batch = steam_ids[start:start + MAX_IDS_PER_REQUEST]
             try:
@@ -65,24 +60,22 @@ class SteamAPI:
         return summaries[0].get("personaname", "User") if summaries else "User"
 
     def get_currently_playing_game(self, steam_id):
-        """Return the name of the game the player is in, or None."""
+        # None if theyre not in a game
         summaries = self.get_player_summaries([steam_id])
         return summaries[0].get("gameextrainfo") if summaries else None
 
     def get_friends(self, steam_id):
-        """Return the Steam IDs of the player's friends."""
         try:
             data = self._get(
                 "ISteamUser/GetFriendList/v1/", steamid=steam_id, relationship="friend"
             )
         except SteamAPIError:
-            return []  # e.g. the friends list is private
+            return []  # friends list is probably private
         return [friend["steamid"] for friend in data.get("friendslist", {}).get("friends", [])]
 
-    # ---------- Games ----------
+    # --- games ---
 
     def get_owned_games(self, steam_id):
-        """Return the player's games, each with name, appid and playtime."""
         try:
             data = self._get(
                 "IPlayerService/GetOwnedGames/v1/",
@@ -94,7 +87,7 @@ class SteamAPI:
             return []
         return data.get("response", {}).get("games", [])
 
-    # ---------- Achievements ----------
+    # --- achievements ---
 
     def get_player_achievements(self, steam_id, app_id):
         try:
@@ -102,11 +95,11 @@ class SteamAPI:
                 "ISteamUserStats/GetPlayerAchievements/v1/", steamid=steam_id, appid=app_id
             )
         except SteamAPIError:
-            return []  # the game has no achievements, or the profile is private
+            return []  # game has no achievements or profile is private
         return data.get("playerstats", {}).get("achievements", [])
 
     def get_unlocked_achievements(self, steam_id, app_id):
-        """Return the set of achievement IDs the player has unlocked in a game."""
+        # set of achievement ids (apiname) the player has unlocked
         return {
             achievement["apiname"]
             for achievement in self.get_player_achievements(steam_id, app_id)
@@ -114,7 +107,7 @@ class SteamAPI:
         }
 
     def get_game_schema(self, app_id):
-        """Return {achievement ID: details (displayName, description, ...)} for a game."""
+        # {achievement id: info}, info has the proper display name + description
         try:
             data = self._get("ISteamUserStats/GetSchemaForGame/v2/", appid=app_id)
         except SteamAPIError:
@@ -123,7 +116,7 @@ class SteamAPI:
         return {achievement["name"]: achievement for achievement in achievements}
 
     def count_unlocked_achievements(self, steam_id, games):
-        """Count unlocked achievements across all Steam games (one request per game)."""
+        # one request per game so this is kinda slow with big libarys
         return sum(
             len(self.get_unlocked_achievements(steam_id, game["appid"]))
             for game in games
@@ -131,7 +124,7 @@ class SteamAPI:
         )
 
     def get_friends_with_achievements(self, friend_ids, app_id, achievement_ids):
-        """Return {achievement ID: [friend Steam IDs who also unlocked it]}."""
+        # {achievement id: [friends who also have it]}
         friends_with = {achievement_id: [] for achievement_id in achievement_ids}
         for friend_id in friend_ids:
             for achievement_id in self.get_unlocked_achievements(friend_id, app_id):
