@@ -1,5 +1,3 @@
-"""The login screen: asks for a Steam API key and Steam ID."""
-
 import tkinter as tk
 import webbrowser
 from tkinter import font, messagebox
@@ -13,9 +11,8 @@ STEAM_KEY_PAGE = "https://steamcommunity.com/dev"
 
 class LoginFrame(tk.Frame):
     def __init__(self, container, on_login):
-        """on_login(api, steam_id) is called once the user has logged in."""
         super().__init__(container)
-        self.on_login = on_login
+        self.on_login = on_login  # called with (api, steam_id) once logged in
 
         tk.Label(self, font=font.Font(size=30), text="Steam Login").place(
             relx=0.5, rely=0.4, anchor="center")
@@ -49,7 +46,7 @@ class LoginFrame(tk.Frame):
         known_key = stored is not None and verify_api_key(api_key, *stored)
 
         if not known_key:
-            # New user, or a different key from last time: check it with Steam first
+            # new user or theyve changed there key, check it actually works first
             try:
                 api.validate_key(steam_id)
             except SteamAPIError as error:

@@ -1,5 +1,3 @@
-"""Pop-up windows for a custom (non-Steam) game: achievements, stopwatch, remove."""
-
 import tkinter as tk
 from datetime import datetime
 from tkinter import font, messagebox
@@ -10,21 +8,19 @@ from utils import CUSTOM_DATE_FORMAT
 
 
 class CustomGameWindow(tk.Toplevel):
+    # popup for non steam games
     def __init__(self, master, steam_id, game_name, log_activity, on_change):
-        """log_activity(text) records an activity; on_change() reloads the library."""
         super().__init__(master)
         self.steam_id = steam_id
         self.game_name = game_name
         self.log_activity = log_activity
-        self.on_change = on_change
+        self.on_change = on_change  # reloads the library list
 
         self.title(f"Custom Game Options - {game_name}")
         tk.Button(self, text="Remove Game", command=self.remove_game).pack(pady=10)
         tk.Button(self, text="Create Achievement", command=self.open_create_achievement).pack(pady=10)
         tk.Button(self, text="View Achievements", command=self.open_view_achievements).pack(pady=10)
         tk.Button(self, text="Start Stopwatch", command=self.open_stopwatch).pack(pady=10)
-
-    # ---------- Remove ----------
 
     def remove_game(self):
         if not messagebox.askyesno("Remove Game", f"Remove '{self.game_name}' from your library?"):
@@ -35,7 +31,7 @@ class CustomGameWindow(tk.Toplevel):
         messagebox.showinfo("Success", f"Game '{self.game_name}' removed from your library!")
         self.destroy()
 
-    # ---------- Achievements ----------
+    # --- achievements ---
 
     def open_create_achievement(self):
         window = tk.Toplevel(self)
@@ -91,7 +87,7 @@ class CustomGameWindow(tk.Toplevel):
         search_entry.bind("<KeyRelease>", lambda event: show(search_entry.get().strip()))
         show()
 
-    # ---------- Stopwatch ----------
+    # --- stopwatch ---
 
     def open_stopwatch(self):
         StopwatchWindow(self, self.game_name, on_stop=self.save_session,
@@ -105,14 +101,12 @@ class CustomGameWindow(tk.Toplevel):
 
 
 class StopwatchWindow(tk.Toplevel):
-    """Times a play session. on_stop(elapsed_seconds) is called when Stop is pressed."""
-
     def __init__(self, master, game_name, on_start, on_stop):
         super().__init__(master)
         self.title(f"Stopwatch - {game_name}")
         self.on_start = on_start
-        self.on_stop = on_stop
-        self.start_time = None  # None means the stopwatch isn't running
+        self.on_stop = on_stop  # gets the seconds played
+        self.start_time = None  # None = not running
 
         self.time_label = tk.Label(self, font=font.Font(size=14), text="Elapsed time: 00:00")
         self.time_label.pack(pady=20)
@@ -142,7 +136,7 @@ class StopwatchWindow(tk.Toplevel):
             self.start_time = datetime.now()
 
     def tick(self):
-        """Update the label once a second while running."""
+        # updates every second untill stopped
         if self.start_time is not None:
             minutes, seconds = divmod(self.elapsed_seconds(), 60)
             self.time_label.config(text=f"Elapsed time: {minutes:02}:{seconds:02}")

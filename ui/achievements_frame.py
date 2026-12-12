@@ -1,5 +1,3 @@
-"""Full-screen view of a Steam game's unlocked achievements, with search."""
-
 import tkinter as tk
 from tkinter import font
 
@@ -8,7 +6,7 @@ from algorithms import binary_search, merge_sort
 
 class AchievementsFrame(tk.Frame):
     def __init__(self, container, game_name, achievements):
-        """achievements: list of {"name", "description", "friends": [friend names]}."""
+        # achievements = list of dicts with name, description, friends
         super().__init__(container)
         self.achievements = merge_sort(achievements, key=lambda a: a["name"].lower())
         self.place(relx=0, rely=0, relwidth=1, relheight=1)
@@ -22,7 +20,7 @@ class AchievementsFrame(tk.Frame):
         self.search_entry.pack(pady=5)
         self.search_entry.bind("<KeyRelease>", lambda event: self.show_achievements())
 
-        # A scrollable list: a frame inside a canvas, with a scrollbar on the side
+        # tkinter frames cant scroll on there own so put a frame inside a canvas
         outer = tk.Frame(self)
         outer.pack(expand=True, fill="both", pady=10, padx=10)
         self.canvas = tk.Canvas(outer)

@@ -1,1 +1,1 @@
-"""The Tkinter screens and windows."""
+# tkinter screens

@@ -1,5 +1,3 @@
-"""The main library screen: game list, search, sorting, activity feed and friends."""
-
 import tkinter as tk
 from tkinter import font, messagebox, simpledialog
 
@@ -14,6 +12,7 @@ from utils import format_last_played, format_playtime, last_played_timestamp
 SIDE_PANEL_COLOUR = "lightgray"
 
 
+# sort keys
 def by_name(game):
     return game["name"].lower()
 
@@ -32,27 +31,27 @@ class LibraryFrame(tk.Frame):
         self.container = container
         self.on_logout = on_logout
 
-        # Set when a user logs in (see load)
+        # these get set in load() when someone logs in
         self.api = None
         self.steam_id = None
         self.username = "User"
         self.friend_ids = []
 
-        self.all_games = []       # Steam games + custom games
-        self.sorted_games = []    # all_games sorted by name, used for binary search
-        self.display_order = []   # all_games in the order the user picked with Sort
-        self.visible_games = []   # what the listbox is showing right now
+        self.all_games = []       # steam + custom games
+        self.sorted_games = []    # sorted by name, binary search needs this
+        self.display_order = []   # whatever order the sort buttons picked
+        self.visible_games = []   # whats actually in the listbox rn
 
         self.current_game = None
         self.friend_previous_games = {}
-        self.timers = {}          # name -> Tkinter "after" id, so they can be cancelled
+        self.timers = {}  # so we can cancel the after() loops on logout
         self.sort_buttons_visible = False
 
         self.build_game_area()
         self.build_activity_panel()
         self.build_friends_panel()
 
-    # ================= Building the screen =================
+    # --- building the screen ---
 
     def build_game_area(self):
         tk.Label(self, font=font.Font(size=30), text="Library").place(
@@ -76,6 +75,7 @@ class LibraryFrame(tk.Frame):
         tk.Button(self, text="Sort", command=self.toggle_sort_options).place(
             relx=0.5, rely=0.77, anchor="center")
 
+        # (label, key, reverse)
         sort_options = [
             ("Sort A-Z", by_name, False),
             ("Sort Z-A", by_name, True),
@@ -85,6 +85,7 @@ class LibraryFrame(tk.Frame):
         ]
         self.sort_buttons = []
         for label, key, reverse in sort_options:
+            # k=key r=reverse otherwise every button uses the last loop value
             button = tk.Button(self, text=label,
                                command=lambda k=key, r=reverse: self.sort_games(k, r))
             self.sort_buttons.append(button)
@@ -112,6 +113,7 @@ class LibraryFrame(tk.Frame):
         tk.Label(panel, text="Friends List", font=font.Font(size=14),
                  bg=SIDE_PANEL_COLOUR).pack(pady=10)
 
+        # same scrolling trick as the achievements screen
         holder = tk.Frame(panel, bg=SIDE_PANEL_COLOUR)
         holder.pack(fill="both", expand=True)
         canvas = tk.Canvas(holder, bg=SIDE_PANEL_COLOUR, highlightthickness=0)
@@ -124,11 +126,10 @@ class LibraryFrame(tk.Frame):
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-    # ================= Logging in and out =================
+    # --- login / logout ---
 
     def load(self, api, steam_id):
-        """Fill the screen with a user's data and start the background checks."""
-        self.stop_timers()
+        self.stop_timers()  # incase someone logs out and back in
         self.api = api
         self.steam_id = steam_id
         self.username = api.get_username(steam_id)
@@ -148,14 +149,14 @@ class LibraryFrame(tk.Frame):
         self.game_listbox.delete(0, tk.END)
         self.on_logout()
 
-    # ================= Background checks =================
+    # --- background checks ---
 
     def repeat(self, name, delay_ms, task):
-        """Run task every delay_ms milliseconds until logout."""
+        # runs task every delay_ms until logout
         def run():
             try:
                 task()
-            except Exception as error:  # keep checking even if one check fails
+            except Exception as error:  # dont let one failed request kill the loop
                 print(f"Error in {name} check: {error}")
             self.timers[name] = self.after(delay_ms, run)
         self.timers[name] = self.after(delay_ms, run)
@@ -166,7 +167,6 @@ class LibraryFrame(tk.Frame):
         self.timers.clear()
 
     def check_current_game(self):
-        """Log when the user starts or stops playing a Steam game."""
         game = self.api.get_currently_playing_game(self.steam_id)
         if game == self.current_game:
             return
@@ -177,7 +177,6 @@ class LibraryFrame(tk.Frame):
         self.current_game = game
 
     def check_friend_activities(self):
-        """Log when a friend starts or stops playing a game."""
         for friend in self.api.get_player_summaries(self.friend_ids):
             friend_id = friend["steamid"]
             name = friend.get("personaname", "Unknown")
@@ -191,7 +190,7 @@ class LibraryFrame(tk.Frame):
                 self.log_activity(f"Friend {name} stopped playing {previous_game}")
             self.friend_previous_games[friend_id] = game
 
-    # ================= Activity feed and friends =================
+    # --- activity feed + friends ---
 
     def log_activity(self, text):
         database.add_activity(self.steam_id, text)
@@ -210,6 +209,7 @@ class LibraryFrame(tk.Frame):
         for widget in self.friends_list.winfo_children():
             widget.destroy()
 
+        # online people go at the top
         online, offline = [], []
         for friend in self.api.get_player_summaries(self.friend_ids):
             name = friend.get("personaname", "Unknown")
@@ -223,17 +223,15 @@ class LibraryFrame(tk.Frame):
             tk.Label(self.friends_list, text=text, bg=SIDE_PANEL_COLOUR, anchor="w").pack(
                 fill="x", padx=5, pady=2)
 
-    # ================= Games =================
+    # --- games ---
 
     def refresh_library(self):
-        """Reload everything from Steam and the database."""
         self.reload_games()
         self.update_total_achievements()
         self.update_friends_list()
         self.refresh_activities()
 
     def reload_games(self):
-        """Reload the game list. Called after any change to custom games."""
         steam_games = self.api.get_owned_games(self.steam_id)
         custom_games = database.get_custom_games(self.steam_id)
         self.all_games = steam_games + custom_games
@@ -271,7 +269,7 @@ class LibraryFrame(tk.Frame):
     def add_game(self):
         game_name = simpledialog.askstring("New Game", "Enter the name of your new game:")
         if game_name is None:
-            return  # user pressed Cancel
+            return  # pressed cancel
         game_name = game_name.strip()
         if not game_name:
             messagebox.showerror("Error", "You must provide a name for the custom game!")
@@ -286,6 +284,7 @@ class LibraryFrame(tk.Frame):
         if not selection:
             return
         game = self.visible_games[selection[0]]
+        # custom games dont have an appid
         if "appid" in game:
             self.show_steam_achievements(game)
         else:
@@ -298,7 +297,7 @@ class LibraryFrame(tk.Frame):
         schema = self.api.get_game_schema(app_id)
         friends_with = self.api.get_friends_with_achievements(self.friend_ids, app_id, unlocked)
 
-        # Swap friends' Steam IDs for their usernames
+        # swap friend ids for there usernames
         involved_ids = list({fid for ids in friends_with.values() for fid in ids})
         names = {player["steamid"]: player.get("personaname", player["steamid"])
                  for player in self.api.get_player_summaries(involved_ids)}
@@ -313,7 +312,7 @@ class LibraryFrame(tk.Frame):
             })
         AchievementsFrame(self.container, game["name"], achievements)
 
-    # ================= Sorting =================
+    # --- sorting ---
 
     def toggle_sort_options(self):
         if self.sort_buttons_visible:
