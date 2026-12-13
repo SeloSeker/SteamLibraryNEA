@@ -1,4 +1,5 @@
 Steam Game Library
+==================
 
 Started this as my A level computer science NEA. its a desktop app (Python + tkinter)
 that shows your whole Steam library, playtime and achievements in one place, and you
@@ -7,7 +8,7 @@ how long you play them.
 
 
 What it does
-
+------------
 - Log in with your steam api key + Steam ID (the key gets hashed with PBKDF2, never
   saved as plain text)
 - shows all your games with total playtime and total achievements
@@ -20,16 +21,18 @@ What it does
 
 
 how to run it
-
-    pip install -r requirements.txt
+-------------
+    pip install requests
     python main.py
+
+tkinter and sqlite3 already come with python so requests is the only thing to install.
 
 You need a Steam Web API key (get one at https://steamcommunity.com/dev) and your
 17 digit steam id.
 
 
 How its split up
-
+----------------
 main.py                    starts the app, switches between login and library
 config.py                  Settings (db file, steam url, how often stuff refreshes)
 steam_api.py               all the requests to the Steam API
@@ -47,7 +50,7 @@ split it up to make it easier to work on.
 
 
 how the steam stuff works
-
+-------------------------
 The steam web api is a REST api, so basically every type of data has its own url
 (like GetOwnedGames gives you someones games). steam_api.py sends a GET request to
 that url with the api key and Steam ID, and steam sends back JSON which turns into
